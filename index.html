@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="description" content="Staff attendance and fixed monthly salary tracker">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<title>Staff Attendance Pro</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#eef4ff;--muted:#9aabc2;--blue:#60a5fa;--green:#34d399;--red:#fb7185;--yellow:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 18px 16px;background:linear-gradient(140deg,#14243b,#101827);position:sticky;top:0;z-index:2;border-bottom:1px solid #26364c}
+h1{font-size:20px;margin:0 0 5px}header p{margin:0;color:var(--muted);font-size:12px}
+main{max-width:760px;margin:auto;padding:16px;display:grid;gap:14px}.card{background:var(--panel);border:1px solid #26364c;border-radius:16px;padding:15px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.muted{color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:var(--panel2);padding:12px;border-radius:12px}.stat b{display:block;font-size:21px}.stat small{color:var(--muted)}
+input,select,button{font:inherit;border-radius:10px;border:1px solid #354760;padding:11px;background:#0e1929;color:var(--text);max-width:100%}input{width:100%}button{cursor:pointer;background:#2563eb;border:0;font-weight:650}button.secondary{background:#26364c}button.danger{background:#9f3045}.field{display:grid;gap:6px;flex:1;min-width:130px}label{font-size:12px;color:var(--muted)}
+form .row{align-items:end}.staff{display:grid;gap:8px}.staffline{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);padding:11px;border-radius:12px}.staffline strong{display:block}.staffline small{color:var(--muted)}
+.dayrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #27364b}.dayrow:last-child{border:0}.dayrow select{padding:8px}
+.reportrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #27364b}.reportrow:last-child{border:0}
+.pill{font-size:11px;padding:4px 8px;border-radius:99px;background:#26364c;color:#dce8f8}.green{color:var(--green)}.red{color:var(--red)}
+.tabs{display:flex;gap:8px;overflow:auto}.tabs button{white-space:nowrap}.tabs button.active{background:#2563eb}
+.note{font-size:12px;line-height:1.5;color:var(--muted)}.empty{color:var(--muted);text-align:center;padding:18px}
+@media(min-width:600px){main{padding:22px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}}
+</style></head>
+<body>
+<header><h1>STAFF ATTENDANCE PRO</h1><p>Monthly attendance · Fixed salary · Up to 5 staff</p></header>
+<main>
+<section class="card">
+ <div class="row"><div><b>Monthly overview</b><div class="muted" id="monthTitle"></div></div><input id="monthPick" type="month" style="width:auto"></div>
+ <div class="stats" style="margin-top:13px">
+  <div class="stat"><b id="staffCount">0</b><small>Staff</small></div>
+  <div class="stat"><b id="presentCount">0</b><small>Present today</small></div>
+  <div class="stat"><b id="salaryTotal">₹0</b><small>Estimated salary</small></div>
+ </div>
+</section>
+<nav class="tabs"><button class="active" data-tab="attendance">Attendance</button><button class="secondary" data-tab="staff">Staff</button><button class="secondary" data-tab="report">Salary report</button></nav>
+<section id="attendance" class="card">
+ <div class="row"><b>Daily attendance</b><input id="dayPick" type="date" style="width:auto"></div>
+ <div id="attendanceList" style="margin-top:10px"></div>
+ <p class="note">P = Present · A = Absent · PL = Paid leave · UL = Unpaid leave. Changes are saved on this phone.</p>
+</section>
+<section id="staff" class="card" hidden>
+ <b>Add staff member</b>
+ <form id="staffForm" style="margin-top:12px;display:grid;gap:10px">
+  <div class="row"><div class="field"><label for="staffName">Staff name</label><input id="staffName" required maxlength="40" placeholder="Enter name"></div>
+  <div class="field"><label for="staffSalary">Monthly salary (₹)</label><input id="staffSalary" required type="number" min="1" step="1" placeholder="e.g. 17000"></div></div>
+  <button id="addBtn">Add staff</button>
+ </form>
+ <div id="staffList" class="staff" style="margin-top:14px"></div>
+</section>
+<section id="report" class="card" hidden>
+ <div class="row"><b>Monthly salary report</b><button class="secondary" id="exportBtn">Export CSV</button></div>
+ <div id="reportList" style="margin-top:10px"></div>
+ <p class="note">Calculation: Monthly salary − (monthly salary ÷ calendar days in month × absent days and unpaid leave days). Present and paid leave are paid. This is an estimate; adjust for your workplace rules before payroll.</p>
+</section>
+<section class="card"><b>Backup & privacy</b><p class="note">Your data is stored only in this browser on this phone. It is not automatically synced to another phone. Export the monthly report regularly and keep a backup.</p><button class="secondary" id="backupBtn">Download data backup</button> <label style="display:inline-block"><span class="pill">Restore backup</span><input id="restoreFile" type="file" accept="application/json" hidden></label></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const today=new Date(), iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let data={staff:[],attendance:{}};
+try{data=JSON.parse(localStorage.getItem('staffAttendancePro'))||data}catch(e){}
+function save(){localStorage.setItem('staffAttendancePro',JSON.stringify(data));render()}
+function month(){return $('monthPick').value||iso(today).slice(0,7)}
+function daysInMonth(m){let [y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()}
+function money(n){return '₹'+Math.round(n).toLocaleString('en-IN')}
+function key(day,id){return day+'_'+id}
+function status(day,id){return data.attendance[key(day,id)]||'P'}
+function monthDays(m,id){let counts={P:0,A:0,PL:0,UL:0};for(let d=1;d<=daysInMonth(m);d++){let day=m+'-'+String(d).padStart(2,'0');counts[status(day,id)]++}return counts}
+function salary(s,m){let c=monthDays(m,s.id),deduct=c.A+c.UL;return Math.max(0,s.salary-(s.salary/daysInMonth(m))*deduct)}
+function render(){
+ const m=month(),day=$('dayPick').value||iso(today);
+ $('monthTitle').textContent=new Date(m+'-01T12:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+ $('staffCount').textContent=data.staff.length;
+ $('presentCount').textContent=data.staff.filter(s=>status(day,s.id)==='P').length;
+ $('salaryTotal').textContent=money(data.staff.reduce((a,s)=>a+salary(s,m),0));
+ $('attendanceList').innerHTML=data.staff.length?data.staff.map(s=>`<div class="dayrow"><div><b>${esc(s.name)}</b><div class="muted">${money(s.salary)} / month</div></div><select aria-label="Attendance for ${esc(s.name)}" data-att="${s.id}" data-day="${day}"><option value="P" ${status(day,s.id)==='P'?'selected':''}>Present</option><option value="A" ${status(day,s.id)==='A'?'selected':''}>Absent</option><option value="PL" ${status(day,s.id)==='PL'?'selected':''}>Paid leave</option><option value="UL" ${status(day,s.id)==='UL'?'selected':''}>Unpaid leave</option></select></div>`).join(''):'<div class="empty">No staff added yet. Open Staff to add your first staff member.</div>';
+ $('staffList').innerHTML=data.staff.length?data.staff.map(s=>`<div class="staffline"><div><strong>${esc(s.name)}</strong><small>${money(s.salary)} / month</small></div><button class="danger" data-remove="${s.id}">Remove</button></div>`).join(''):'<div class="empty">No staff added.</div>';
+ $('reportList').innerHTML=data.staff.length?data.staff.map(s=>{let c=monthDays(m,s.id);return `<div class="reportrow"><div><b>${esc(s.name)}</b><div class="muted">P ${c.P} · A ${c.A} · PL ${c.PL} · UL ${c.UL}</div></div><div style="text-align:right"><b class="green">${money(salary(s,m))}</b><div class="muted">Estimated pay</div></div></div>`}).join(''):'<div class="empty">Add staff to see salary details.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('monthPick').value=iso(today).slice(0,7);$('dayPick').value=iso(today);
+$('monthPick').addEventListener('change',render);$('dayPick').addEventListener('change',render);
+$('staffForm').addEventListener('submit',e=>{e.preventDefault();if(data.staff.length>=5){alert('Maximum 5 staff members allowed.');return}let name=$('staffName').value.trim(),salary=Number($('staffSalary').value);if(!name||salary<=0)return;data.staff.push({id:Date.now().toString(),name,salary});$('staffForm').reset();save()});
+document.addEventListener('change',e=>{if(e.target.dataset.att){data.attendance[key(e.target.dataset.day,e.target.dataset.att)]=e.target.value;save()}});
+document.addEventListener('click',e=>{let id=e.target.dataset.remove;if(id&&confirm('Remove this staff member and their attendance records?')){data.staff=data.staff.filter(s=>s.id!==id);save()}});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.toggle('active',x===b);x.classList.toggle('secondary',x!==b)});['attendance','staff','report'].forEach(t=>$(t).hidden=t!==b.dataset.tab)}));
+function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+$('exportBtn').onclick=()=>{let m=month(),rows=[['Name','Monthly salary','Present','Absent','Paid leave','Unpaid leave','Estimated salary']];data.staff.forEach(s=>{let c=monthDays(m,s.id);rows.push([s.name,s.salary,c.P,c.A,c.PL,c.UL,Math.round(salary(s,m))])});download('attendance-'+m+'.csv',rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\\n'),'text/csv')};
+$('backupBtn').onclick=()=>download('staff-attendance-backup.json',JSON.stringify(data,null,2),'application/json');
+$('restoreFile').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.staff)||!x.attendance)throw Error();if(x.staff.length>5)throw Error();data=x;save();alert('Backup restored.')}catch(err){alert('Invalid backup file.')}e.target.value=''};
+render();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
