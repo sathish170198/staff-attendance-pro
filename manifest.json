@@ -1,1 +1,16 @@
-{"name":"Staff Attendance Pro","short_name":"Staff Attend","start_url":"./index.html","display":"standalone","background_color":"#0b1220","theme_color":"#101827","description":"Monthly staff attendance and fixed salary tracker","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "id": "./",
+  "name": "MACHAN SAHI ALGO V1",
+  "short_name": "MACHAN ALGO",
+  "description": "NIFTY 50 virtual paper trading simulator",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "orientation": "portrait",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
